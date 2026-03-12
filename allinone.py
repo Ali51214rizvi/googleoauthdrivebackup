@@ -8,8 +8,11 @@ import mediapipe as mp
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 #from google.oauth2 import service_account
-from google_auth_oauthlib.flow import InstalledAppFlow
 from google.auth.transport.requests import Request
+from google.oauth2.credentials import Credentials
+from google_auth_oauthlib.flow import InstalledAppFlow
+
+
 import pickle
 
 
@@ -36,7 +39,7 @@ csv_exists = os.path.exists(csv_file)
 f = open(csv_file, mode="a", newline="")
 writer = csv.writer(f)
 if not csv_exists:
-    writer.writerow(["Timestamp", "Object", "Confidence", "Status"])
+    writer.writerow(["Timestamp", "Object", "Confidence", "Status", "Image_Path", "Drive_Link"])
 
 # ----------------------------
 # Start Webcam
@@ -60,27 +63,29 @@ if not csv_exists:
 SCOPES = ["https://www.googleapis.com/auth/drive.file"]
 
 creds = None
+
 if os.path.exists("token.pickle"):
     with open("token.pickle", "rb") as token:
         creds = pickle.load(token)
 
 if not creds or not creds.valid:
     if creds and creds.expired and creds.refresh_token:
-        creds.refresh(Request())
-    else:
+        try:
+            creds.refresh(Request())
+        except Exception as e:
+            print("⚠ Refresh failed. Re-authenticating...")
+            creds = None
+
+    if not creds:
         flow = InstalledAppFlow.from_client_secrets_file(
             "credentials.json", SCOPES
         )
-        # creds = flow.run_local_server(port=0)
-        creds = flow.run_console()
-
+        creds = flow.run_local_server(port=0)   # ✅ better than run_console()
 
     with open("token.pickle", "wb") as token:
         pickle.dump(creds, token)
 
 drive_service = build("drive", "v3", credentials=creds)
-
-
 #drive_service = build("drive", "v3", credentials=credentials)
 # drive_service = build("drive", "v3", credentials=credentials, cache_discovery=False)
 
@@ -146,7 +151,7 @@ last_capture_time = 0
 look_start_time = None
 looking_direction = "Center"
 
-prohibited_items = ["cell phone", "book"]
+prohibited_items = ["cell phone", "book", "laptop", "tablet", "headphones", "earphones", "smartwatch", "wallet", "keys", "pen", "paper", "notes", "calculator" ,"remote"]
 
 with mp_face_detection.FaceDetection(model_selection=0, min_detection_confidence=0.5) as face_detection, \
      mp_face_mesh.FaceMesh(refine_landmarks=True, max_num_faces=1, min_detection_confidence=0.5) as face_mesh:
